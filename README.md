@@ -109,13 +109,39 @@ are often too big for the Switch's memory. The **mod porter** converts them for 
    and back, without deleting it.
 
 What the porter does to each mod:
-- converts models to the Switch engine's format and embeds their animations;
-- shrinks textures to the size you pick (1024 is safe for the Switch's memory);
-- converts MP3 sound and music to OGG (the Switch engine can't play MP3 and loads the `.ogg`
-  of the same name instead);
-- unpacks VPKs and makes every file and folder name lowercase (the Switch is case-sensitive);
-- warns about anything that can't work, such as a mod's own `client.dll`/`server.dll` (x86 PC
-  code).
+
+**Textures** (the **Max texture size** setting, 1024 by default, picks the limit):
+- A texture larger than the limit on its longest side is shrunk. Most textures store smaller
+  copies of themselves (mipmaps), so the porter drops the largest ones until it fits. Nothing is
+  re-compressed, so the only loss is resolution. High-resolution packs (2048 / 4096, such as RTX
+  texture mods) come out Switch-sized this way.
+- A texture saved at only one size is decoded, scaled down, given new smaller copies and saved
+  again in its own format (DXT1, DXT5, BGRA8888 or I8).
+- RGBA / RGB textures are converted to BGRA8888, the colour order the Switch engine expects.
+
+**Models**
+- Version 49 models are converted to version 48, the newest the Switch engine loads.
+- Animations kept in separate `.ani` files are embedded into the model (the Switch can't stream
+  them).
+
+**Sound**
+- MP3 sound and music is converted to OGG (the Switch engine can't play MP3 and loads the `.ogg`
+  of the same name instead).
+
+**Files**
+- VPKs are unpacked, and every file and folder name is made lowercase (the Switch is
+  case-sensitive).
+- PC code (`client.dll`, `server.dll`) and a mod's `gameinfo.txt` are left out with a warning:
+  x86 PC code can't run on the Switch.
+
+**Kept at full size** (listed in the porter's report):
+- animated textures saved at only one size;
+- environment maps (cubemaps) and volume textures;
+- texture formats or layouts the porter doesn't recognise.
+
+**Not done:** the porter doesn't reduce the polygon count of heavy models, and doesn't compress
+uncompressed textures to DXT (they are still shrunk to the size limit). If a mod is still too heavy
+on the Switch after porting, convert it again with **Max texture size** set to 512.
 
 ## HL2 MMod (optional)
 
