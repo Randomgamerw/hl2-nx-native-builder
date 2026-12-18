@@ -25,7 +25,7 @@ FIELDS = [  # key, label, kind (file/dir), file types
 
 def defaults():
     d = {'portal_nsp': '', 'keys': hostpaths.default_keys(), 'hl2': hostpaths.default_hl2(),
-         'out': os.path.join(PROJ, 'build')}
+         'out': os.path.join(PROJ, 'build'), 'mmod': ''}
     try:
         d.update(json.load(open(SETTINGS)))
     except (OSError, ValueError):
@@ -38,7 +38,7 @@ class App:
         self.root = root
         root.title('HL2 NX Builder')
         root.minsize(640, 420)
-        self.vars = {k: tk.StringVar(value=v) for k, v in defaults().items() if k in {f[0] for f in FIELDS}}
+        self.vars = {k: tk.StringVar(value=v) for k, v in defaults().items() if k in {f[0] for f in FIELDS} | {'mmod'}}
         self.q = queue.Queue()
         self.proc = None
 
@@ -50,6 +50,18 @@ class App:
             ttk.Button(frm, text='Browse...', command=lambda k=key, kd=kind, t=types: self.browse(k, kd, t)
                        ).grid(row=r, column=2)
         r = len(FIELDS)
+        mm = ttk.LabelFrame(frm, text='HL2 MMod (optional)', padding=6)
+        mm.grid(row=r, column=0, columnspan=3, sticky='we', pady=(8, 0)); mm.columnconfigure(1, weight=1)
+        ttk.Label(mm, text='MMod 1.3 folder or .zip').grid(row=0, column=0, sticky='w')
+        ttk.Entry(mm, textvariable=self.vars['mmod']).grid(row=0, column=1, sticky='we', padx=6)
+        ttk.Button(mm, text='Folder...', command=lambda: self.browse('mmod', 'dir', None)).grid(row=0, column=2)
+        ttk.Button(mm, text='Zip...', command=lambda: self.browse('mmod', 'file', [('Zip', '*.zip'), ('All files', '*.*')])
+                   ).grid(row=0, column=3, padx=(4, 0))
+        ttk.Label(mm, text='Leave empty to skip. Ported to <output>/sd_card/hl2nx: copy that hl2nx folder to '
+                  'your SD card root, then turn it on in Options -> MMod.', foreground='#555', wraplength=560,
+                  justify='left').grid(
+                  row=1, column=0, columnspan=4, sticky='w', pady=(4, 0))
+        r += 1
         self.status = tk.StringVar(value='Ready')
         ttk.Label(frm, textvariable=self.status).grid(row=r, column=0, columnspan=3, sticky='w', pady=(10, 2))
         self.bar = ttk.Progressbar(frm, maximum=100)
@@ -88,12 +100,16 @@ class App:
                                         '(hl2/hl2_pak_dir.vpk not found).')
         if not v['out']:
             return messagebox.showerror('HL2 NX Builder', 'Pick an output folder.')
+        if v['mmod'] and not os.path.exists(v['mmod']):
+            return messagebox.showerror('HL2 NX Builder', 'The HL2 MMod folder or zip was not found '
+                                        '(leave it empty to build without MMod).')
         json.dump(v, open(SETTINGS, 'w'), indent=1)
         py = sys.executable
         if hostpaths.WIN and py.lower().endswith('pythonw.exe'): py = py[:-len('pythonw.exe')] + 'python.exe'
         cmd = [py, '-u', os.path.join(TOOLS, 'build_hl2nx.py'),
                '--hl2', v['hl2'], '--out', v['out']]
         if not extracted: cmd += ['--portal-nsp', v['portal_nsp'], '--keys', v['keys']]
+        if v['mmod']: cmd += ['--mmod', v['mmod']]
         self.build_btn.configure(state='disabled'); self.bar['value'] = 0
         self.status.set('Starting...'); self.append('> ' + ' '.join(cmd))
         flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)

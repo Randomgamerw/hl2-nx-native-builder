@@ -36,7 +36,8 @@ pip install -r requirements.txt
 ## Building
 
 **With the window:** run `tools/builder.bat` (Windows) or `tools/builder.sh` (Linux). Pick the Portal
-dump, `prod.keys`, the HL2 folder and an output folder, then press **Build**. A progress bar shows
+dump, `prod.keys`, the HL2 folder and an output folder. Optionally point the **HL2 MMod (optional)**
+section at your MMod download (see [HL2 MMod](#hl2-mmod-optional)). Then press **Build**. A progress bar shows
 each step. A full build takes roughly an hour.
 
 ![The builder window](docs/img/builder.png)
@@ -46,6 +47,8 @@ each step. A full build takes roughly an hour.
 ```powershell
 python tools/build_hl2nx.py --portal-nsp "Portal [01007BB017812000][v0].nsp" --keys prod.keys --hl2 "C:/Program Files (x86)/Steam/steamapps/common/Half-Life 2" --out build
 ```
+
+Add `--mmod "HL2MMod_1.3_Fixed.1.zip"` (the zip or its extracted folder) to port MMod too.
 
 The first run extracts the needed parts of the Portal dump into `work/portal1`; later runs reuse
 them. The output is `build/Half-Life 2 NX [0100B1F2E2000000].nsp`. Check it before installing:
@@ -104,10 +107,24 @@ What the porter does to each mod:
 - warns about anything that can't work, such as a mod's own `client.dll`/`server.dll` (x86 PC
   code).
 
-**HL2 MMod 1.3:** drop the MMod zip onto the porter. It detects MMod and ports its weapons, NPCs,
-effects, sounds and weapon scripts. In game, that unlocks MMod's extras: the AR3 you can pick up
-from mounted guns, the stunstick as a weapon, and iron sights. Turn it on
-or off with Options -> MMod (takes effect after a restart).
+## HL2 MMod (optional)
+
+HL2 MMod 1.3 works as an add-on. Its gameplay code is PC-only,
+but the game has its key features built in, and they switch on when MMod's content is installed:
+MMod's weapon and NPC models, textures and sounds, the AR3 you can pick up from mounted guns, the stunstick
+as a weapon, and iron sights.
+
+You can add it in two ways:
+
+- **In the builder:** point **HL2 MMod (optional)** at the MMod 1.3 zip or its extracted folder
+  (or pass `--mmod`). After the build, copy the `hl2nx` folder from `<output>/sd_card/` to the root
+  of your SD card.
+- **With the mod porter:** drop the MMod zip onto it. It detects MMod and installs it to
+  `sd:/hl2nx/custom/hl2mmod` directly.
+
+Either way, MMod isn't part of the `.nsp`: it lives on the SD card, so you can add or remove it any
+time without rebuilding. In game, turn it on or off with **Options -> MMod** (takes effect after a
+restart).
 
 ## Known limits
 

@@ -1222,6 +1222,32 @@ def prepare_portal(nsp, keys):
             open(dst, 'wb').write(z.read(n))
         log('  game.zip: extracted %d files' % len(todo))
 
+def build_mmod(src, out):
+    """Optional: HL2 MMod 1.3 (zip or folder) -> <out>/sd_card/hl2nx/custom/hl2mmod. MMod stays an SD
+    mod (not in the NSP): the game's MMod code only acts while that folder exists, and Options -> MMod
+    switches it on/off."""
+    import mmodnx, zipfile, tempfile
+    progress(86, 'HL2 MMod (optional)')
+    mmodnx.HL2_SCRIPTS = os.path.join(HL2, 'hl2', 'scripts')
+    tmp = None
+    if os.path.isfile(src) and src.lower().endswith('.zip'):
+        tmp = tempfile.mkdtemp(prefix='mmod_', dir=out)
+        log('MMod: extracting %s' % src)
+        with zipfile.ZipFile(src) as z: z.extractall(tmp)
+        src = tmp
+    root = mmodnx.find_root(src)
+    if not root:
+        raise SystemExit('--mmod: no HL2MMod/VPKs/Art_dir.vpk found in %s (need HL2 MMod 1.3)' % src)
+    sd = os.path.join(out, 'sd_card')
+    dst = os.path.join(sd, 'hl2nx', 'custom', 'hl2mmod')
+    if os.path.exists(dst): shutil.rmtree(dst)
+    log('MMod: porting %s' % root)
+    rep = mmodnx.install(root, sd)
+    log('MMod: %s files kept, %s PC-only files left out -> %s' % (rep.get('kept'), rep.get('skipped'), dst))
+    log('MMod: copy the "hl2nx" folder from %s to the root of your SD card' % sd)
+    if tmp: shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=os.path.join(PROJ, 'build'))
@@ -1233,6 +1259,8 @@ def main():
     ap.add_argument('--keys', default=hostpaths.default_keys(),
                     help='your prod.keys (for --portal-nsp)')
     ap.add_argument('--hl2', help='PC Half-Life 2 install folder (default: env HL2NX_HL2 or the Steam path)')
+    ap.add_argument('--mmod', help='optional: your HL2 MMod 1.3 zip or extracted folder; ported to '
+                    '<out>/sd_card/hl2nx/custom/hl2mmod (copy sd_card/hl2nx to the SD card root)')
     a = ap.parse_args()
     if a.hl2:
         global HL2
@@ -1241,6 +1269,8 @@ def main():
     prepare_portal(a.portal_nsp, a.keys)
     os.makedirs(a.out, exist_ok=True)
     M, exefs, ctl = build(a)
+    if a.mmod:
+        build_mmod(a.mmod, a.out)
     gen = os.path.join(a.out, 'gen')
     if a.split:
         engine = {k: v for k, v in M.m.items() if is_engine(k, v, gen)}
