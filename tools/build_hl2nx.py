@@ -626,6 +626,8 @@ GAME_TITLE = {'select': ('HALF-LIFE 2', 'HALF-LIFE\'', ''), 'hl2': ('HALF-LIFE 2
               'episodic': ('HALF-LIFE 2: EPISODE ONE', 'HALF-LIFE\'', '== episode one=='),
               'ep2': ('HALF-LIFE 2: EPISODE TWO', 'HALF-LIFE\'', '== episode two =='),
               'lostcoast': ('Half-Life 2: Lost Coast', 'HALF-LIFE\'', 'lost coasT')}
+# game-specific SD mod folders (sd:/hl2nx/<folder>/<mod>/), mounted above the universal hl2nx/custom
+MOD_FOLDER = {'hl2': 'custom_hl2', 'lostcoast': 'custom_hl2', 'episodic': 'custom_episodes', 'ep2': 'custom_episodes'}
 GAME_NUM = {'select': 0, 'hl2': 1, 'episodic': 2, 'ep2': 3, 'lostcoast': 4}
 
 def gameinfo_for(game, have):
@@ -635,9 +637,12 @@ def gameinfo_for(game, have):
     name, title, title2 = GAME_TITLE[game]
     L = ['\t\t\t// Switch-compiled shaders must win over the PC VPK shaders',
          '\t\t\tgame+platform\t|all_source_engine_paths|nxshaders',
-         '\t\t\t// SD-card mods: sd:/hl2nx/custom/<mod>/ (lowercase names), highest priority',
-         '\t\t\tgame+mod\t/hl2nx/custom/*',
-         '\t\t\tgame+mod\t|gameinfo_path|custom/*']
+         '\t\t\t// SD-card mods (lowercase names), highest priority: this game\'s own mod folder',
+         '\t\t\t// (sd:/hl2nx/custom_hl2 for HL2 + Lost Coast, custom_episodes for Ep1 + Ep2), then',
+         '\t\t\t// sd:/hl2nx/custom for mods that work in every game']
+    if game in MOD_FOLDER: L.append('\t\t\tgame+mod\t/hl2nx/%s/*' % MOD_FOLDER[game])
+    L += ['\t\t\tgame+mod\t/hl2nx/custom/*',
+          '\t\t\tgame+mod\t|gameinfo_path|custom/*']
     L += ['\t\t\tgame+mod\t|all_source_engine_paths|%s/custom/*' % g for g in chain]
     L += ['\t\t\t// this game\'s chapters, menu, localization, captions, titles, autoexec',
           '\t\t\tgame+mod\t|all_source_engine_paths|nxgames/%s' % game,

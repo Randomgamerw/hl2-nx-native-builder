@@ -79,11 +79,16 @@ With this title, that crashes the whole console. Mods go in `sd:/hl2nx/` instead
 ## Mods and the mod porter
 
 Content mods (models, materials, sounds, scripts, maps) load from the SD card, like PC `custom/`
-folders:
+folders. There are three mod folders, so mods that ship separate HL2 and episode versions can each
+go where they belong:
 
-```
-sd:/hl2nx/custom/<modname>/...
-```
+| Folder | Loaded by |
+|---|---|
+| `sd:/hl2nx/custom/<mod>/` | every game |
+| `sd:/hl2nx/custom_hl2/<mod>/` | Half-Life 2 and Lost Coast only |
+| `sd:/hl2nx/custom_episodes/<mod>/` | Episode One and Episode Two only |
+
+A game's own folder ranks above `custom`, so if a mod is in both, the game-specific version wins.
 
 PC mods can't be copied over as they are. Their models use a newer format, their animations sit in
 separate `.ani` files the Switch can't stream, and their textures are often too big for the
@@ -94,11 +99,14 @@ Switch's memory. The **mod porter** converts them for you:
 1. Start it: `tools/modporter.bat` (Windows) or `python3 tools/modporter.pyw` (Linux).
 2. Drag mod folders, `.vpk` or `.zip` files onto the window, or use **Add folder...** /
    **Add .vpk / .zip...**.
-3. Put the Switch's SD card in your PC (or mount it over USB from Hekate) and pick its drive.
+3. In **Load in**, pick which games load the mod: **All games** (the default), **Half-Life 2 +
+   Lost Coast**, or **Episode One + Episode Two**.
+4. Put the Switch's SD card in your PC (or mount it over USB from Hekate) and pick its drive.
    You can also convert to a folder and copy it over yourself.
-4. Press **Convert**. Each mod is converted and installed to `sd:/hl2nx/custom/<mod>/`.
-5. The **Mods on SD card** list shows what's installed. **Enable / Disable** moves a mod between
-   `hl2nx/custom` and `hl2nx/custom_disabled` without deleting it.
+5. Press **Convert**. Each mod is converted and installed into the folder for the games you picked.
+6. The **Mods on SD card** list shows every installed mod and which games load it. **Enable /
+   Disable** moves a mod to the matching `_disabled` folder (for example `custom_hl2_disabled`)
+   and back, without deleting it.
 
 What the porter does to each mod:
 - converts models to the Switch engine's format and embeds their animations;
@@ -120,7 +128,7 @@ You can add it in two ways:
   (or pass `--mmod`). After the build, copy the `hl2nx` folder from `<output>/sd_card/` to the root
   of your SD card.
 - **With the mod porter:** drop the MMod zip onto it. It detects MMod and installs it to
-  `sd:/hl2nx/custom/hl2mmod` directly.
+  `sd:/hl2nx/custom/hl2mmod` directly (MMod always goes in `custom`, whatever **Load in** says).
 
 Either way, MMod isn't part of the `.nsp`: it lives on the SD card, so you can add or remove it any
 time without rebuilding. In game, turn it on or off with **Options -> MMod** (takes effect after a

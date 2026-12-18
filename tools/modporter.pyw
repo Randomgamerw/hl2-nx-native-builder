@@ -4,8 +4,9 @@
 Drop a mod folder, a .vpk (single or *_dir.vpk set) or a .zip onto the window (or onto this
 file / modporter.bat). Each mod is converted with modnx.convert (model v49->48, .ani embedded,
 textures capped, lowercase paths) and written to an output folder, or installed straight to the
-SD card at <drive>:/hl2nx/custom/<mod>/. The "On SD card" list toggles mods on/off by moving
-them between hl2nx/custom and hl2nx/custom_disabled, like swapping folders in PC custom/.
+SD card at <drive>:/hl2nx/<folder>/<mod>/, where <folder> picks the games that load it:
+custom (all games), custom_hl2 (Half-Life 2 + Lost Coast) or custom_episodes (Episode One + Two).
+The "On SD card" list toggles mods on/off by moving them to <folder>_disabled and back.
 """
 import os, sys, re, json, shutil, zipfile, tempfile, threading, queue, ctypes, string
 import tkinter as tk
@@ -15,6 +16,10 @@ import modnx, mmodnx
 
 CONTENT_DIRS = {'models', 'materials', 'sound', 'scripts', 'particles', 'resource', 'maps', 'media', 'cfg'}
 CODE_EXT = ('.dll', '.so', '.dylib', '.exe')
+# (label, SD folder under hl2nx/): which games load the mod
+TARGETS = [('All games', 'custom'), ('Half-Life 2 + Lost Coast', 'custom_hl2'),
+           ('Episode One + Episode Two', 'custom_episodes')]
+TARGET_LABEL = {f: l for l, f in TARGETS}
 DEFAULT_OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'mods_nx')
 
 
@@ -136,10 +141,16 @@ class App:
         self.queue_lb = tk.Listbox(f, height=6, selectmode='extended'); self.queue_lb.pack(fill='x')
 
         o = ttk.LabelFrame(f, text='Output', padding=6); o.pack(fill='x', pady=6)
+        r0 = ttk.Frame(o); r0.pack(fill='x', pady=(0, 4))
+        ttk.Label(r0, text='Load in:').pack(side='left')
+        self.target = tk.StringVar(value=TARGETS[0][0])
+        ttk.Combobox(r0, textvariable=self.target, values=[l for l, _ in TARGETS], width=28,
+                     state='readonly').pack(side='left', padx=4)
+        ttk.Label(r0, text='(pick a game if the mod has separate HL2 / episode versions)').pack(side='left')
         self.dest = tk.StringVar(value='sd')
         self.drive = tk.StringVar()
         r1 = ttk.Frame(o); r1.pack(fill='x')
-        ttk.Radiobutton(r1, text='Install to SD card (hl2nx/custom):', variable=self.dest, value='sd').pack(side='left')
+        ttk.Radiobutton(r1, text='Install to SD card (hl2nx):', variable=self.dest, value='sd').pack(side='left')
         self.drive_cb = ttk.Combobox(r1, textvariable=self.drive, width=6, state='readonly'); self.drive_cb.pack(side='left')
         ttk.Button(r1, text='Refresh', command=self.refresh_drives).pack(side='left', padx=4)
         r2 = ttk.Frame(o); r2.pack(fill='x', pady=2)
@@ -196,22 +207,28 @@ class App:
         if ds and self.drive.get() not in ds: self.drive.set(ds[0])
         self.refresh_sd()
 
-    def sd_dirs(self):
+    def target_folder(self):
+        return dict(TARGETS)[self.target.get()]
+
+    def sd_dirs(self, folder='custom'):
         d = self.drive.get()
-        return (os.path.join(d, 'hl2nx', 'custom'), os.path.join(d, 'hl2nx', 'custom_disabled')) if d else (None, None)
+        return (os.path.join(d, 'hl2nx', folder), os.path.join(d, 'hl2nx', folder + '_disabled')) if d else (None, None)
 
     def refresh_sd(self):
         self.sd_lb.delete(0, 'end'); self.sd_list = []
-        on, off = self.sd_dirs()
-        for folder, en in ((on, True), (off, False)):
-            if folder and os.path.isdir(folder):
-                for m in sorted(os.listdir(folder)):
-                    self.sd_list.append((m, en)); self.sd_lb.insert('end', ('[x] ' if en else '[ ] ') + m)
+        for _, tf in TARGETS:
+            on, off = self.sd_dirs(tf)
+            for folder, en in ((on, True), (off, False)):
+                if folder and os.path.isdir(folder):
+                    for m in sorted(os.listdir(folder)):
+                        if not os.path.isdir(os.path.join(folder, m)): continue
+                        self.sd_list.append((m, en, tf))
+                        self.sd_lb.insert('end', '%s %s   (%s)' % ('[x]' if en else '[ ]', m, TARGET_LABEL[tf]))
 
     def toggle_sd(self):
         sel = self.sd_lb.curselection()
         if not sel: return
-        m, en = self.sd_list[sel[0]]; on, off = self.sd_dirs()
+        m, en, tf = self.sd_list[sel[0]]; on, off = self.sd_dirs(tf)
         src, dst = (on, off) if en else (off, on)
         os.makedirs(dst, exist_ok=True)
         if os.path.exists(os.path.join(dst, m)): messagebox.showerror('Mod Porter', '%s exists in both folders' % m); return
@@ -221,7 +238,7 @@ class App:
     def delete_sd(self):
         sel = self.sd_lb.curselection()
         if not sel: return
-        m, en = self.sd_list[sel[0]]; on, off = self.sd_dirs()
+        m, en, tf = self.sd_list[sel[0]]; on, off = self.sd_dirs(tf)
         p = os.path.join(on if en else off, m)
         if messagebox.askyesno('Mod Porter', 'Permanently delete %s from the SD card?' % p):
             shutil.rmtree(p); self.write('Deleted ' + p); self.refresh_sd()
@@ -231,7 +248,7 @@ class App:
         if self.busy or not self.items: return
         if self.dest.get() == 'sd':
             if not self.drive.get(): messagebox.showerror('Mod Porter', 'No SD card found. Mount it (Hekate USB) and press Refresh.'); return
-            out = self.sd_dirs()[0]
+            out = self.sd_dirs(self.target_folder())[0]
         else: out = self.outdir.get()
         self.busy = True; self.go['state'] = 'disabled'
         jobs = list(self.items)
@@ -244,6 +261,10 @@ class App:
             self.q.put('== %s -> %s' % (name, dst))
             try:
                 if src.startswith('MMOD:'):
+                    if os.path.basename(out) in ('custom_hl2', 'custom_episodes'):
+                        # the game's MMod switch (Options -> MMod) looks for hl2nx/custom/hl2mmod
+                        dst = os.path.join(os.path.dirname(out), 'custom', name)
+                        self.q.put('   MMod always installs to hl2nx/custom (all games)')
                     self.q.put('   HL2 MMod detected: porting its models, textures, sounds and weapon scripts'
                                ' (its gameplay code, menus and HUD are PC-only)')
                     rep = report[name] = mmodnx.build(src[5:], dst, maxdim)
@@ -270,7 +291,8 @@ class App:
                 self.q.put('!! %s failed: %r' % (name, e))
         try:
             os.makedirs(out, exist_ok=True)
-            json.dump(report, open(os.path.join(out, '..', 'modnx_report.json') if out.endswith('custom') else os.path.join(out, 'modnx_report.json'), 'w'), indent=1)
+            json.dump(report, open(os.path.join(out, '..', 'modnx_report.json') if os.path.basename(out) in dict(TARGETS).values()
+                                else os.path.join(out, 'modnx_report.json'), 'w'), indent=1)
         except Exception: pass
         self.q.put(None)
 
