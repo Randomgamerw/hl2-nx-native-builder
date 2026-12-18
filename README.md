@@ -107,3 +107,9 @@ Options → MMod (needs a restart). Mods that need their own `client.dll`/`serve
 | `tools/portal_zip_files.txt` | Names of the Portal `game.zip` files the build uses (names only) |
 | `patches/*.s` | AArch64 code caves patched into the engine modules (with their assembled `.bin`) |
 | `docs/` | How it works, and design notes |
+
+## License
+
+The code and docs in this repository are under the [MIT License](LICENSE). That covers this
+repository only. Half-Life 2, Portal and their files are Valve's, and the Switch system files and
+keys are Nintendo's. None of them are included here, and you need your own legal copies to build.
