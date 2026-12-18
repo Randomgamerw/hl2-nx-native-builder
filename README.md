@@ -39,6 +39,8 @@ pip install -r requirements.txt
 dump, `prod.keys`, the HL2 folder and an output folder, then press **Build**. A progress bar shows
 each step. A full build takes roughly an hour.
 
+![The builder window](docs/img/builder.png)
+
 **From the command line:**
 
 ```powershell
@@ -71,21 +73,41 @@ With this title, that crashes the whole console. Mods go in `sd:/hl2nx/` instead
 - **Weapon selection** (Options): Console "+" on the d-pad (default), PC list or carousel.
 - Also in Options: gyro aiming, weapon field of view and position, colour correction, MMod on/off.
 
-## Mods
+## Mods and the mod porter
 
-Content mods (models, materials, sounds, scripts, maps) work like PC `custom/` folders:
+Content mods (models, materials, sounds, scripts, maps) load from the SD card, like PC `custom/`
+folders:
 
 ```
 sd:/hl2nx/custom/<modname>/...
 ```
 
-PC mods need converting first (model versions, `.ani` files, texture sizes). Use the mod porter:
-`tools/modporter.bat` or `python tools/modporter.pyw`. Drag a mod folder, `.vpk` or `.zip` onto it
-and it writes the Switch version to your SD card. All file and folder names must be lowercase.
+PC mods can't be copied over as they are. Their models use a newer format, their animations sit in
+separate `.ani` files the Switch can't stream, and their textures are often too big for the
+Switch's memory. The **mod porter** converts them for you:
 
-**HL2 MMod 1.3:** drop the MMod zip onto the mod porter. It ports MMod's content and turns on the
-extra weapons (AR3 pickup from mounted guns, stunstick) and iron sights. Switch it with
-Options → MMod (needs a restart). Mods that need their own `client.dll`/`server.dll` can't run.
+![The mod porter window](docs/img/modporter.png)
+
+1. Start it: `tools/modporter.bat` (Windows) or `python3 tools/modporter.pyw` (Linux).
+2. Drag mod folders, `.vpk` or `.zip` files onto the window, or use **Add folder...** /
+   **Add .vpk / .zip...**.
+3. Put the Switch's SD card in your PC (or mount it over USB from Hekate) and pick its drive.
+   You can also convert to a folder and copy it over yourself.
+4. Press **Convert**. Each mod is converted and installed to `sd:/hl2nx/custom/<mod>/`.
+5. The **Mods on SD card** list shows what's installed. **Enable / Disable** moves a mod between
+   `hl2nx/custom` and `hl2nx/custom_disabled` without deleting it.
+
+What the porter does to each mod:
+- converts models to the Switch engine's format and embeds their animations;
+- shrinks textures to the size you pick (1024 is safe for the Switch's memory);
+- unpacks VPKs and makes every file and folder name lowercase (the Switch is case-sensitive);
+- warns about anything that can't work, such as a mod's own `client.dll`/`server.dll` (x86 PC
+  code).
+
+**HL2 MMod 1.3:** drop the MMod zip onto the porter. It detects MMod and ports its weapons, NPCs,
+effects, sounds and weapon scripts. In game, that unlocks MMod's extras: the AR3 you can pick up
+from mounted guns, the stunstick as a weapon, and iron sights. Turn it on
+or off with Options -> MMod (takes effect after a restart).
 
 ## Known limits
 
