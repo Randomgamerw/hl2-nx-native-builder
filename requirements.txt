@@ -1,0 +1,7 @@
+pycryptodome
+pillow
+lz4
+numpy
+imageio-ffmpeg
+# optional, only for the analysis tools (nxdis.py, xref.py, tid_scan.py, trunc_scan.py)
+capstone

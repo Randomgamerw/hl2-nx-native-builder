@@ -1,0 +1,7 @@
+build/
+work/
+__pycache__/
+*.pyc
+builder_settings.json
+*.nsp
+*.keys
