@@ -22,7 +22,7 @@ CTRL = os.path.join(P1, 'control_01007bb017812000', 'sec0')
 ZIP = os.path.join(P1, 'zip')
 import hostpaths
 HL2 = hostpaths.default_hl2()
-VERSION = '1.0.30'   # shown in the Switch's software info; matches the last update release
+VERSION = '1.0.31'   # shown in the Switch's software info; matches the last update release
 PORTAL_TID = 0x01007BB017812000
 TID = 0x0100B1F2E2000000
 LANGS = ['english', 'spanish', 'latam', 'french', 'german', 'italian', 'portuguese', 'brazilian', 'russian',
