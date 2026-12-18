@@ -91,8 +91,8 @@ go where they belong:
 A game's own folder ranks above `custom`, so if a mod is in both, the game-specific version wins.
 
 PC mods can't be copied over as they are. Their models use a newer format, their animations sit in
-separate `.ani` files the Switch can't stream, and their textures are often too big for the
-Switch's memory. The **mod porter** converts them for you:
+separate `.ani` files the Switch can't stream, their MP3 sounds won't play, and their textures
+are often too big for the Switch's memory. The **mod porter** converts them for you:
 
 ![The mod porter window](docs/img/modporter.png)
 
@@ -111,6 +111,8 @@ Switch's memory. The **mod porter** converts them for you:
 What the porter does to each mod:
 - converts models to the Switch engine's format and embeds their animations;
 - shrinks textures to the size you pick (1024 is safe for the Switch's memory);
+- converts MP3 sound and music to OGG (the Switch engine can't play MP3 and loads the `.ogg`
+  of the same name instead);
 - unpacks VPKs and makes every file and folder name lowercase (the Switch is case-sensitive);
 - warns about anything that can't work, such as a mod's own `client.dll`/`server.dll` (x86 PC
   code).

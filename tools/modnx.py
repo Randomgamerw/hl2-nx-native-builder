@@ -9,6 +9,7 @@ Per mod (a folder, or a multi-part VPK set given by its _dir.vpk -> unpacked to 
     can't stream .ani (same fix as the stock models).
   * .vtf larger than --max on its longest side -> largest mip levels dropped (no re-encode: a VTF
     already stores every smaller mip). Envmaps / volume / unrecognised layouts are left as is.
+  * .mp3 -> .ogg (Vorbis q5): the NX engine has no MP3 decoder and opens <name>.ogg instead.
   * every output path is lowercased (the NX engine lowercases paths before opening them, so
     mixed-case files are never found -> purple/black error material).
 Everything else is copied unchanged. Writes <out>/modnx_report.json.
@@ -152,6 +153,23 @@ def iter_mod(path):
         ents, _, end = VPK.read_dir(path)
         for e in ents: yield e[0], (lambda e=e: VPK.file_data(path, e, end))
 
+def mp3_to_ogg(data):
+    """The NX engine has no MP3 decoder and opens <name>.ogg when a sound asks for <name>.mp3
+    (same conversion the build does for the stock music). Returns None if ffmpeg is unavailable."""
+    import subprocess, tempfile
+    try:
+        import imageio_ffmpeg; ff = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+    fd, src = tempfile.mkstemp(suffix='.mp3'); os.close(fd); dst = src[:-4] + '.ogg'
+    try:
+        open(src, 'wb').write(data)
+        r = subprocess.run([ff, '-v', 'error', '-y', '-i', src, '-c:a', 'libvorbis', '-q:a', '5', dst], capture_output=True)
+        return open(dst, 'rb').read() if r.returncode == 0 and os.path.exists(dst) else None
+    finally:
+        for f in (src, dst):
+            if os.path.exists(f): os.remove(f)
+
 def convert(path, out, maxdim, rep):
     files = dict(iter_mod(path))
     lower = {k.lower(): k for k in files}
@@ -184,6 +202,14 @@ def convert(path, out, maxdim, rep):
             elif why not in ('small',): notes.append('%s: kept (%s)' % (rel, why))
             rb = recolor_vtf(data)
             if rb: data = rb; st['vtf_to_bgra8888'] = st.get('vtf_to_bgra8888', 0) + 1
+        elif low.endswith('.mp3'):
+            og = mp3_to_ogg(data)
+            if og is None:
+                notes.append('%s: mp3 not converted (ffmpeg missing or failed); the Switch cannot play mp3' % rel)
+            else:
+                data = og; rel = rel[:-4] + '.ogg'; st['mp3_to_ogg'] = st.get('mp3_to_ogg', 0) + 1
+        elif low.endswith('sound.cache'):
+            continue                                          # PC sound cache, lists the .mp3 names
         dst = os.path.join(out, rel.lower())          # NX build lowercases every path it opens
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         open(dst, 'wb').write(data); bin_out += len(data)
