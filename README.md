@@ -108,6 +108,29 @@ are often too big for the Switch's memory. The **mod porter** converts them for 
    Disable** moves a mod to the matching `_disabled` folder (for example `custom_hl2_disabled`)
    and back, without deleting it.
 
+### Picking the mod folder (Load in)
+
+**Load in** decides which SD folder the porter installs a mod into, and so which games load it:
+
+| Load in | Installs to | Loaded by |
+|---|---|---|
+| All games | `hl2nx/custom/<mod>/` | HL2, Lost Coast, Episode One, Episode Two and the game chooser menu |
+| Half-Life 2 + Lost Coast | `hl2nx/custom_hl2/<mod>/` | HL2 and Lost Coast |
+| Episode One + Episode Two | `hl2nx/custom_episodes/<mod>/` | Episode One and Episode Two |
+
+- Each game searches its own folder first, then `custom`, then its built-in files. So a mod in a
+  game's folder overrides the same file in `custom`, and both override the game.
+- Use **All games** for mods that only change shared things (weapon or NPC models, textures,
+  sounds). Use a game folder when a mod comes in separate HL2 and episode versions (install each
+  version into its own folder), or when it changes things that only exist in one game, such as
+  HL2's chapter 1 or one game's maps.
+- Disabled mods go in the matching `_disabled` folder (`custom_disabled`, `custom_hl2_disabled`,
+  `custom_episodes_disabled`). No game loads these, and **Enable** moves them back.
+- HL2 MMod always goes in `custom`, whatever **Load in** says: the in-game MMod switch looks for
+  it there.
+- Copying a mod over by hand works the same way: put its folder (the one with `models/`,
+  `materials/`, `sound/`... inside) into the folder for the games you want.
+
 What the porter does to each mod:
 
 **Textures** (the **Max texture size** setting, 1024 by default, picks the limit):
