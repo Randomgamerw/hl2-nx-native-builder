@@ -19,6 +19,9 @@ How the engine works, what broke when HL2 ran on it, and how each problem was fi
 
 ## What you need
 
+New to Python? The **[setup guide](docs/SETUP.md)** walks through installing it, the packages, and
+opening the builder and the mod porter, with fixes for common problems.
+
 | | |
 |---|---|
 | Portal NX dump | `Portal [01007BB017812000][v0].nsp` (base game, no update) |
@@ -96,7 +99,7 @@ are often too big for the Switch's memory. The **mod porter** converts them for 
 
 ![The mod porter window](docs/img/modporter.png)
 
-1. Start it: `tools/modporter.bat` (Windows) or `python3 tools/modporter.pyw` (Linux).
+1. Start it: `tools/modporter.bat` (Windows) or `tools/modporter.sh` (Linux).
 2. Drag mod folders, `.vpk` or `.zip` files onto the window, or use **Add folder...** /
    **Add .vpk / .zip...**.
 3. In **Load in**, pick which games load the mod: **All games** (the default), **Half-Life 2 +
@@ -204,7 +207,7 @@ restart).
 | `tools/nsopatch.py`, `nxdis.py`, `xref.py`, `tid_scan.py`, `trunc_scan.py` | Binary patching and analysis |
 | `tools/portal_zip_files.txt` | Names of the Portal `game.zip` files the build uses (names only) |
 | `patches/*.s` | AArch64 code caves patched into the engine modules (with their assembled `.bin`) |
-| `docs/` | How it works, and design notes |
+| `docs/` | Setup guide, how it works, and design notes |
 
 ## License
 
