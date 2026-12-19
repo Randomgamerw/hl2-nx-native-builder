@@ -5,3 +5,4 @@ __pycache__/
 builder_settings.json
 *.nsp
 *.keys
+dist/

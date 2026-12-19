@@ -3,5 +3,8 @@ pillow
 lz4
 numpy
 imageio-ffmpeg
+# mod porter: texture decode/resample (etcpak also installs archspec)
+texture2ddecoder
+etcpak
 # optional, only for the analysis tools (nxdis.py, xref.py, tid_scan.py, trunc_scan.py)
 capstone

@@ -928,7 +928,7 @@ def build(a):
         stamp = dst + '.embeds'
         sig = hashlib.md5(b''.join(p.encode() + hashlib.md5(b).digest() for p, b in sorted(rep.items()))).hexdigest()
         old_sig = open(stamp).read() if os.path.exists(stamp) else None
-        if not os.path.exists(arc0) or os.path.getmtime(dst) < os.path.getmtime(src) or old_sig != sig:
+        if not os.path.exists(arc0) or not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src) or old_sig != sig:
             for i in range(1, 1000):   # drop a stale replacement archive from an earlier layout
                 q = dst.replace('_dir.vpk', '_%03d.vpk' % i)
                 if os.path.exists(q): os.remove(q)
