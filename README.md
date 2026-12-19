@@ -8,7 +8,7 @@ from two things you own:
 - your **PC Half-Life 2** install from Steam (20th Anniversary update).
 
 The result is an installable `.nsp` with its own title ID (`0100B1F2E2000000`), its own save data
-and a game chooser, like the Orange Box. It runs on the Portal engine, not the Android port.
+and a game chooser, like the 20th Anniversary update. It runs on the Portal engine, not the Android port.
 
 **This repository contains no Valve or Nintendo files, and no keys.** Everything game-related is read
 from your own copies when you build. The `.nsp` you build contains Valve's game files, so it is for
