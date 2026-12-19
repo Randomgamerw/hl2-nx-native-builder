@@ -22,7 +22,7 @@ CTRL = os.path.join(P1, 'control_01007bb017812000', 'sec0')
 ZIP = os.path.join(P1, 'zip')
 import hostpaths
 HL2 = hostpaths.default_hl2()
-VERSION = '1.0.31'   # shown in the Switch's software info; matches the last update release
+VERSION = '1.0.33'   # shown in the Switch's software info; matches the last update release
 PORTAL_TID = 0x01007BB017812000
 TID = 0x0100B1F2E2000000
 LANGS = ['english', 'spanish', 'latam', 'french', 'german', 'italian', 'portuguese', 'brazilian', 'russian',
@@ -170,6 +170,31 @@ def patch_server(gen):
     d[0x814380:0x814380 + len(cave)] = cave
     assert struct.unpack_from('<I', d, 0x3c171c)[0] == 0xf9400288               # ldr x8, [x20]
     struct.pack_into('<I', d, 0x3c171c, b(0x3c171c, 0x814380))
+    # ROOT CAUSE of the two crashes above, and of world-attached physics joints breaking after a
+    # save loads (d1_canals_07 ram swinging low and sticking in the floor): the physics save block
+    # header PhysBlockHeader_t stores the world physics object's address as FIELD_INTEGER, count 1
+    # (as in the Source SDK), i.e. only its low 32 bits. CPhysSaveRestoreBlockHandler::Restore
+    # (0x3f1f24) hands vphysics {old world pointer -> new world object} so every constraint that
+    # saved the world as its reference object is re-attached. On the Switch the heap sits above
+    # 4 GB, so the truncated old pointer never matches and those constraints come back with no
+    # world reference. Count 2 = all 8 bytes.
+    # typedescription_t at 0xe8da68: fieldType @0, name @8, offset @0x10, fieldSize @0x18.
+    # (the name pointer @8 is filled by a relocation at load time; the name is at 0xd151ba)
+    TD = 0xe8da68
+    assert struct.unpack_from('<i', d, TD)[0] == 5                             # FIELD_INTEGER
+    assert struct.unpack_from('<i', d, TD + 0x10)[0] == 8                      # offset of pWorldObject
+    assert struct.unpack_from('<hh', d, TD + 0x18) == (1, 2)                   # count 1, FTYPEDESC_SAVE
+    assert d[0xd151ba:0xd151c7] == b'pWorldObject\0'
+    struct.pack_into('<h', d, TD + 0x18, 2)
+    # Saves made before that fix still restore world joints with a NULL reference object, and
+    # saving again keeps them broken. CPhysConstraint::ActivateConstraint (0x3bf254) keeps any
+    # restored constraint as-is; cave 0x8143c0 (patches/server_jointfix.s) destroys one whose
+    # reference object is NULL and rebuilds it from the entity like a fresh map load.
+    cave = open(os.path.join(PROJ, 'patches', 'server_jointfix.bin'), 'rb').read()
+    assert d[0x8143c0:0x8143c0 + len(cave)] == bytes(len(cave))
+    d[0x8143c0:0x8143c0 + len(cave)] = cave
+    assert struct.unpack_from('<I', d, 0x3bf29c)[0] == 0xf9000fe0               # str x0, [sp, #0x18]
+    struct.pack_into('<I', d, 0x3bf29c, b(0x3bf29c, 0x8143c0))
     # Mounted guns (func_tank) couldn't be grabbed: Portal's player use code asks its own
     # CPortal_Player::FindUseEntity (0x78d74c), which never picks a func_tank. Call HL2's
     # CBasePlayer::FindUseEntity (0x2deffc) there instead (0x78aebc "blr x8" -> bl).
@@ -269,6 +294,12 @@ def patch_client(gen):
         TABLE_END = WD_BSS_END
     fix_ptr_truncation(d, CLIENT_TRUNC)
     fix_tid_cmp(d, TID_CMP32['client.nro'])
+    # Same 32-bit world pointer as the server's PhysBlockHeader_t (see patch_server): the client's
+    # physics save block (client-side physics objects) saves pWorldObject as FIELD_INTEGER x1.
+    TD = 0xb37910
+    assert struct.unpack_from('<i', d, TD)[0] == 5 and struct.unpack_from('<i', d, TD + 0x10)[0] == 8
+    assert struct.unpack_from('<hh', d, TD + 0x18) == (1, 2) and struct.unpack_from('<i', d, TD + 0x48)[0] == 8
+    struct.pack_into('<h', d, TD + 0x18, 2)
     # Red damage tint that only fades when healed (Portal's health-weighted cc_death colour
     # correction; HL2 has none). The neutral override file wasn't the one read, so instead the
     # player never keeps the cc handle (0x353998 str x0 -> str xzr): every use null-checks it.
