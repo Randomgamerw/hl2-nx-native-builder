@@ -22,7 +22,7 @@ CTRL = os.path.join(P1, 'control_01007bb017812000', 'sec0')
 ZIP = os.path.join(P1, 'zip')
 import hostpaths
 HL2 = hostpaths.default_hl2()
-VERSION = '1.0.33'   # shown in the Switch's software info; matches the last update release
+VERSION = '1.0.34'   # shown in the Switch's software info; matches the last update release
 PORTAL_TID = 0x01007BB017812000
 TID = 0x0100B1F2E2000000
 LANGS = ['english', 'spanish', 'latam', 'french', 'german', 'italian', 'portuguese', 'brazilian', 'russian',
@@ -242,6 +242,13 @@ def patch_newweapons(d):
     # "not UsesClipsForAmmo1 -> skip clip code" branch -> ammodrain (0x814cd4).
     assert struct.unpack_from('<I', d, 0x510f04)[0] == 0x36000240                  # tbz w0, #0, 0x510f4c
     struct.pack_into('<I', d, 0x510f04, 0x14000000 | (((0x814cd4 - 0x510f04) >> 2) & 0x3ffffff))
+    # ...and grabbing a mounted gun when the AR3 is already owned refills its ammo (GiveNamedItem
+    # gives nothing for an owned weapon): detach's GiveNamedItem call -> ar3refill (0x814d20).
+    cave = open(os.path.join(PROJ, 'patches', 'server_ar3refill.bin'), 'rb').read()
+    assert d[0x814d20:0x814d20 + len(cave)] == bytes(len(cave)) and 0x814d20 + len(cave) <= 0x815000
+    d[0x814d20:0x814d20 + len(cave)] = cave
+    assert struct.unpack_from('<I', d, 0x814b00)[0] == 0xd63f0100                  # blr x8 (GiveNamedItem)
+    struct.pack_into('<I', d, 0x814b00, 0x94000000 | (((0x814d20 - 0x814b00) >> 2) & 0x3ffffff))
     # HL2 / EP1 / EP2 achievements (tools/achievements_gen.py -> patches/server_achievements.s):
     # the achievement manager's init loop takes its creator list from achlist instead of Portal's.
     # Code goes over Portal's achievement classes (unused once that list is dropped), strings over
