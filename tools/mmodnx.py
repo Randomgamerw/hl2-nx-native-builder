@@ -87,10 +87,12 @@ def build(src, dst, maxdim=1024):
     stock = {'scripts/' + f.lower(): (lambda f=f: open(os.path.join(HL2_SCRIPTS, f), 'rb').read())
              for f in os.listdir(HL2_SCRIPTS) if f.lower().startswith('weapon_')}
     keep, skipped = {}, {}
+    stock_w = stock_world_models()
     for rel, get in files.items():
         top = rel.split('/')[0]
         why = None
-        if top in ('models', 'sound'): pass
+        if is_stock_world_model(rel, stock_w): why = 'world model kept vanilla'
+        elif top in ('models', 'sound'): pass
         elif top == 'materials':
             if rel.startswith(('materials/shadereditor/', 'materials/vgui/', 'materials/logo/', 'materials/console/')):
                 why = 'menu/HUD/shader-editor material'
@@ -110,6 +112,7 @@ def build(src, dst, maxdim=1024):
         fixed = 0
         for rel, get in keep.items():
             data = get()
+            data = plain_text(rel, data)
             if rel == 'scripts/game_sounds_weapons.txt':
                 # MMod's own sound scripts (weapon Draw/AR3/Gauss/iron-sight sounds) are listed in
                 # its game_sounds_manifest, which this game doesn't use: append them here.
@@ -161,13 +164,39 @@ if __name__ == '__main__':
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def plain_text(rel, data):
+    """MMod ships some text files as UTF-16 (scripts/weapon_357.txt). The engine's KeyValues reader
+    only takes 8-bit text: the weapon script failed to load, so in MMod mode the revolver vanished
+    from saves. Convert UTF-16 (and drop a UTF-8 BOM) for text files."""
+    if not rel.lower().endswith(('.txt', '.vmt', '.res', '.cfg', '.vdf', '.lst')): return data
+    if data[:2] in (b'\xff\xfe', b'\xfe\xff'): return data.decode('utf-16').encode('utf-8')
+    if data[:3] == b'\xef\xbb\xbf': return data[3:]
+    return data
+
+
+def stock_world_models():
+    """names of HL2's own weapon world models (models/weapons/w_*), from the PC install's hl2_misc VPK"""
+    p = os.path.join(hostpaths.default_hl2() or '', 'hl2', 'hl2_misc_dir.vpk')
+    if not os.path.exists(p): return set()
+    return {e[0].rsplit('.', 1)[0].split('.')[0] for e in V.read_dir(p)[0] if e[0].startswith('models/weapons/w_')}
+
+
+def is_stock_world_model(rel, stock_w):
+    """Weapon world models (what lies on the ground / NPCs hold) stay HL2's own, with MMod on or off:
+    MMod's replacements are skipped when HL2 has a model of that name. MMod-only ones (AR3) are kept."""
+    rel = rel.replace('\\', '/').lower()
+    return rel.startswith('models/weapons/w_') and rel.rsplit('.', 1)[0].split('.')[0] in stock_w
+
+
 def overlay(src, dst):
     """copy folder src over dst (lowercase relative paths, like modnx output)"""
     n = 0
+    stock_w = stock_world_models()
     for dp, _, fns in os.walk(src):
         rel = os.path.relpath(dp, src).lower()
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
         for f in fns:
+            if is_stock_world_model(os.path.join(rel, f.lower()), stock_w): continue
             shutil.copyfile(os.path.join(dp, f), os.path.join(dst, rel, f.lower())); n += 1
     return n
 

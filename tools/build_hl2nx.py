@@ -22,7 +22,7 @@ CTRL = os.path.join(P1, 'control_01007bb017812000', 'sec0')
 ZIP = os.path.join(P1, 'zip')
 import hostpaths
 HL2 = hostpaths.default_hl2()
-VERSION = '1.0.34'   # shown in the Switch's software info; matches the last update release
+VERSION = '1.0.36'   # shown in the Switch's software info; matches the last update release
 PORTAL_TID = 0x01007BB017812000
 TID = 0x0100B1F2E2000000
 LANGS = ['english', 'spanish', 'latam', 'french', 'german', 'italian', 'portuguese', 'brazilian', 'russian',
@@ -56,16 +56,28 @@ def fix_ptr_truncation(d, sites):
     """NVIDIA's 64-bit build iterates CUtlFixedLinkedList-style lists (whose indices are element
     pointers) with `int` loop variables: `lsl xT, xS, #32` (null test) / `asr xP, xT, #32`, then
     dereferences xP - a pointer cut to 32 bits. Turn each shift into a plain 64-bit `mov`.
-    Sites found with tools/trunc_scan.py; all are list walks whose value is only used as an address."""
+    `sxtw xP, wS` is the same thing in one instruction.
+    Sites found with tools/trunc_scan.py and trunc_scan2.py; all are only used as an address."""
     for off in sites:
         i = struct.unpack_from('<I', d, off)[0]
-        assert (i & 0xfffffc00) in (0xd3607c00, 0x9360fc00), (hex(off), hex(i))
+        assert (i & 0xfffffc00) in (0xd3607c00, 0x9360fc00, 0x93407c00), (hex(off), hex(i))
         rd, rn = i & 31, (i >> 5) & 31
         struct.pack_into('<I', d, off, 0xaa0003e0 | (rn << 16) | rd)   # mov xRd, xRn
 
 # server: AI follow behaviour (citizens/cops following, escorting) and one more list walk
 SERVER_TRUNC = [0x1e3fb0, 0x1e4044, 0x1e404c, 0x1e5de4, 0x1e5e18, 0x1e5e20, 0x1e60e4, 0x1e6104,
-                0x1e610c, 0x1eb988, 0x1eb990, 0x1eb9d0, 0x41c4a8, 0x41c504, 0x41c50c]
+                0x1e610c, 0x1eb988, 0x1eb990, 0x1eb9d0, 0x41c4a8, 0x41c504, 0x41c50c,
+                0x1e3b5c, 0x1e4110, 0x41d5a0, 0x41d5c4, 0x41d620]
+# ...and the follow manager's stored handle (AI_FollowManagerInfoHandle_t: group +0, int follower +8,
+# 4 bytes padding): AddFollower crashed the moment an NPC started following (Dog's roller mine in
+# d1_eli_02). Keep the whole pointer when it is stored, reloaded and picked: (site, old, new)
+SERVER_FOLLOW = [(0x1e3bf8, 0xb9000a76, 0xf9000676),   # AddFollower: str w22 -> str x22, [x19, #8]
+                 (0x1e343c, 0xb9800808, 0xf9400408),   # RemoveFollower: ldrsw -> ldr x8, [x0, #8]
+                 (0x1e3468, 0xb9800808, 0xf9400408),
+                 (0x1ef4ec, 0xb9810278, 0xf9408278),   # follow goal: ldrsw -> ldr x24, [x19, #0x100]
+                 (0x1e403c, 0x1a98b378, 0x9a98b378)]   # RedistributeSlots: csel w24 -> csel x24
+# engine CCommandBuffer (0x2b5398.. 0x2b5a40) has the same truncation, but do NOT fix it alone: with
+# valid pointers EndProcessingCommands (0x2b5898) can spin forever (Remove(i) then retries i).
 # client: active point_camera lookup used when drawing monitors (Breencast)
 CLIENT_TRUNC = [0x318ba4, 0x318bac, 0x318bc0]
 
@@ -94,6 +106,17 @@ def patch_stock_nro(gen, name):
     """Stock Portal NRO + thread-id compare fixes (engine, filesystem_stdio, tier0)."""
     d = bytearray(open(os.path.join(ROMFS, 'nro', name), 'rb').read())
     fix_tid_cmp(d, TID_CMP32[name])
+    if name == 'engine.nro':
+        # Options > Menu background: cl_nobg 1 skips the 3D background map at startup (static image
+        # instead, faster boot). cl_nobg is the dead SourceTV cvar tv_nochat (archived), renamed;
+        # patches/engine_menubg.s (cave 0x3acbd0) is called instead of startupmenu's check 0xaed80.
+        assert d[0x6b3a76:0x6b3a80] == b'tv_nochat\0'
+        d[0x6b3a76:0x6b3a80] = b'cl_nobg'.ljust(10, b'\0')
+        cave = open(os.path.join(PROJ, 'patches', 'engine_menubg.bin'), 'rb').read()
+        assert d[0x3acbd0:0x3acbd0 + len(cave)] == bytes(len(cave))
+        d[0x3acbd0:0x3acbd0 + len(cave)] = cave
+        assert struct.unpack_from('<I', d, 0xae570)[0] == 0x94000000 | (((0xaed80 - 0xae570) >> 2) & 0x3ffffff)
+        struct.pack_into('<I', d, 0xae570, 0x94000000 | (((0x3acbd0 - 0xae570) >> 2) & 0x3ffffff))
     if name == 'filesystem_stdio.nro':
         # gameinfo wildcard search paths (custom/*) never mounted anything: the NX FindFirst
         # emulation (0x1eec0..) opens the folder with nn::fs::OpenDirectory mode 2 (files only),
@@ -128,6 +151,9 @@ def patch_server(gen):
     assert struct.unpack_from('<I', d, 0x7865e4)[0] == 0x2a1f03e1          # mov w1, wzr
     struct.pack_into('<I', d, 0x7865e4, 0x52800021)                       # mov w1, #1
     fix_ptr_truncation(d, SERVER_TRUNC)
+    for off, old, new in SERVER_FOLLOW:
+        assert struct.unpack_from('<I', d, off)[0] == old, hex(off)
+        struct.pack_into('<I', d, off, new)
     fix_tid_cmp(d, TID_CMP32['server.nro'])
     # NPCs don't shoot (casings but no bullets/damage/sound): CBaseCombatWeapon::SetActivity has
     # the HL2MP/PORTAL "SetModel(GetViewModel())" hack, so NPC guns carry the v_ model, which has
@@ -801,6 +827,18 @@ WEAPON_MENU_OPTION = '''
 		{
 			"On"	"1"
 			"Off"	"0"
+		}
+	}
+	"Menu Background"
+	{
+		"name"		"Menu background (applies after restart)"
+		"convar"	"cl_nobg"
+		"priority"	"0368"
+		"type"		"choice"
+		"choices"
+		{
+			"3D map"	"0"
+			"Static image (loads faster)"	"1"
 		}
 	}
 	"Color Correction"
